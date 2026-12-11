@@ -1,0 +1,90 @@
+module laser_obstacle_sprite (
+    input  wire [3:0]  x,
+    input  wire [3:0]  y,
+    output reg  [23:0] rgb,
+    output wire        transparent
+);
+
+    // ---- palette indices -------------------------------------------------
+    localparam [3:0] C_TRANS  = 4'd0;  // transparent
+    localparam [3:0] C_GRAY   = 4'd1;  // #7B7B7B
+    localparam [3:0] C_YELLOW = 4'd2;  // #B7B500
+    localparam [3:0] C_GOLD   = 4'd3;  // #FFDB00
+    localparam [3:0] C_LIGHT  = 4'd4;  // #FFEB74
+
+    // ---- pixel ROM: {y, x} -> palette index -------------------------------
+    reg [3:0] idx;
+
+    always @(*) begin
+        case ({y, x})
+
+            // Gray pixels
+            8'd22, 8'd23, 8'd24,
+            8'd37, 8'd39, 8'd41,
+            8'd53, 8'd54, 8'd55, 8'd56, 8'd57,
+            8'd197, 8'd198, 8'd199, 8'd200, 8'd201,
+            8'd213, 8'd215, 8'd217,
+            8'd230, 8'd231, 8'd232:
+                idx = C_GRAY;
+
+            // Yellow pixels
+            8'd3, 8'd4, 8'd5, 8'd6, 8'd7,
+            8'd8, 8'd9, 8'd10, 8'd11,
+            8'd19, 8'd21, 8'd25, 8'd27,
+            8'd34, 8'd36, 8'd42, 8'd44,
+            8'd51, 8'd52, 8'd58,
+            8'd70, 8'd73,
+            8'd180, 8'd182, 8'd185, 8'd186,
+            8'd196, 8'd202,
+            8'd210, 8'd212, 8'd218, 8'd219,
+            8'd227, 8'd228, 8'd229,
+            8'd233, 8'd234,
+            8'd243, 8'd245, 8'd246, 8'd247,
+            8'd248, 8'd249, 8'd251:
+                idx = C_YELLOW;
+
+            // Gold pixels
+            8'd38, 8'd40,
+            8'd68, 8'd69, 8'd71, 8'd72, 8'd74, 8'd75,
+            8'd83, 8'd86, 8'd88,
+            8'd97, 8'd98, 8'd100, 8'd102, 8'd103, 8'd104,
+            8'd108, 8'd115, 8'd120, 8'd121,
+            8'd135, 8'd136,
+            8'd147, 8'd150, 8'd152,
+            8'd166, 8'd167, 8'd169,
+            8'd181, 8'd183, 8'd184,
+            8'd214, 8'd216:
+                idx = C_GOLD;
+
+            // Light yellow pixels
+            8'd12, 8'd28, 8'd35, 8'd43, 8'd45,
+            8'd49, 8'd60, 8'd61, 8'd67,
+            8'd82, 8'd85, 8'd87, 8'd91, 8'd92,
+            8'd101, 8'd105, 8'd113,
+            8'd118, 8'd119, 8'd123,
+            8'd131, 8'd133, 8'd134,
+            8'd137, 8'd138, 8'd151,
+            8'd163, 8'd165, 8'd168, 8'd171,
+            8'd193, 8'd203, 8'd211, 8'd220:
+                idx = C_LIGHT;
+
+            default:
+                idx = C_TRANS;
+
+        endcase
+    end
+
+    assign transparent = (idx == C_TRANS);
+
+    // ---- palette: index -> 24-bit colour ---------------------------------
+    always @(*) begin
+        case (idx)
+            C_GRAY   : rgb = 24'h7B7B7B;
+            C_YELLOW : rgb = 24'hB7B500;
+            C_GOLD   : rgb = 24'hFFDB00;
+            C_LIGHT  : rgb = 24'hFFEB74;
+            default  : rgb = 24'h000000;
+        endcase
+    end
+
+endmodule

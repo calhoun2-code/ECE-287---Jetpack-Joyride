@@ -1,0 +1,109 @@
+// Four independently moving extra obstacles; collected coins raise
+// the number of allowed obstacles, scrolling speed, and spawn rate.
+// Does not spawn once spawn_enable=0, but active objects keep moving.
+module extra_obstacle_manager (
+    input wire clk, rst_n, frame_tick, move_enable, spawn_enable,
+    input wire [13:0] coin_count,
+    input wire [9:0] pixel_x, pixel_y, player_x, player_y,
+    output reg pixel_on,
+    output reg [23:0] pixel_rgb,
+    output reg collision
+);
+    wire [2:0] boost = (coin_count >= 14'd100) ? 3'd4 :
+                       (coin_count >= 14'd60)  ? 3'd3 :
+                       (coin_count >= 14'd30)  ? 3'd2 :
+                       (coin_count >= 14'd10)  ? 3'd1 : 3'd0;
+    wire [2:0] allowed_slots = boost + 3'd1; // 1 to 4 extra slots
+    wire [9:0] spawn_gap = (boost == 3'd4) ? 10'd23 :
+                           (boost == 3'd3) ? 10'd32 :
+                           (boost == 3'd2) ? 10'd42 :
+                           (boost == 3'd1) ? 10'd55 : 10'd75;
+    reg signed [11:0] pos_x [0:3];
+    reg [9:0] pos_y [0:3];
+    reg [1:0] kind [0:3];
+    reg active [0:3];
+    reg [9:0] spawn_timer;
+    reg [15:0] rng;
+    integer i, j;
+    reg found;
+    wire [5:0] object_width [0:3];
+    wire [6:0] object_height [0:3];
+    wire [3:0] inside;
+    wire [23:0] obj_rgb [0:3];
+    wire [3:0] transparent;
+    genvar g;
+    generate for(g=0;g<4;g=g+1) begin : DRAW
+        assign object_width[g] = (kind[g] == 2'd3) ? 6'd40 : 6'd30;
+        assign object_height[g] = (kind[g] == 2'd3) ? 7'd24 : 7'd90;
+        assign inside[g] = active[g] &&
+          ({2'b00,pixel_x} >= pos_x[g]) &&
+          ({2'b00,pixel_x} < pos_x[g] + $signed({6'b0, object_width[g]})) &&
+          (pixel_y >= pos_y[g]) &&
+          (pixel_y < pos_y[g] + {3'b000,object_height[g]});
+        wire [5:0] dx = inside[g] ? (pixel_x - pos_x[g]) : 6'd0;
+        wire [6:0] dy = inside[g] ? (pixel_y - pos_y[g]) : 7'd0;
+        laser_obstacle_sprite obj_sprite (
+            .x(dx), .y(dy), .variant(kind[g]),
+            .rgb(obj_rgb[g]), .transparent(transparent[g])
+        );
+    end endgenerate
+
+    // First opaque obstacle pixel wins where two overlap.
+    always @(*) begin
+        pixel_on = 1'b0;
+        pixel_rgb = 24'h000000;
+        collision = 1'b0;
+        for (j=0;j<4;j=j+1) begin
+            if (inside[j] && !transparent[j] && !pixel_on) begin
+                pixel_on = 1'b1;
+                pixel_rgb = obj_rgb[j];
+            end
+            if (active[j] &&
+                ({2'b00,player_x} < pos_x[j] + $signed({6'b0,object_width[j]})) &&
+                ({2'b00,player_x} + 12'd32 > pos_x[j]) &&
+                (player_y < pos_y[j] + {3'b000,object_height[j]}) &&
+                (player_y + 11'd32 > pos_y[j]))
+                collision = 1'b1;
+        end
+    end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            rng <= 16'hACE1;
+            spawn_timer <= 10'd65;
+            for(i=0;i<4;i=i+1) begin
+                pos_x[i] <= 12'sd700;
+                pos_y[i] <= 10'd80;
+                kind[i] <= 2'd0;
+                active[i] <= 1'b0;
+            end
+        end else if (frame_tick && move_enable) begin
+            rng <= {rng[14:0],rng[15]^rng[13]^rng[12]^rng[10]};
+            for(i=0;i<4;i=i+1) begin
+                if (active[i]) begin
+                    if (pos_x[i] + $signed({6'b0,object_width[i]}) <= 12'sd0)
+                        active[i] <= 1'b0;
+                    else
+                        pos_x[i] <= pos_x[i] - (12'sd3 + $signed({9'd0,boost}));
+                end
+            end
+            if (spawn_timer != 0)
+                spawn_timer <= spawn_timer - 10'd1;
+            else begin
+                spawn_timer <= spawn_gap + {7'd0,rng[4:2]};
+                found = 1'b0;
+                if (spawn_enable) begin
+                    for(i=0;i<4;i=i+1) begin
+                        if (!found && i < allowed_slots && !active[i]) begin
+                            active[i] <= 1'b1;
+                            pos_x[i] <= 12'sd660;
+                            pos_y[i] <= 10'd40 + {2'b0,rng[12:5]};
+                            kind[i] <= rng[3:2]; // red, blue, yellow, rocket
+                            found = 1'b1;
+                        end
+                    end
+                end
+            end
+        end
+    end
+endmodule

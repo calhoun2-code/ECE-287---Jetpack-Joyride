@@ -1,0 +1,38 @@
+module coin_draw (
+    input [9:0] x,
+    input [9:0] y,
+    input [9:0] coin1_x, coin1_y,
+    input [9:0] coin2_x, coin2_y,
+    input [9:0] coin3_x, coin3_y,
+    output coin_on,
+    output [23:0] coin_rgb
+);
+    wire box1 = (x >= coin1_x && x < coin1_x + 10'd16) &&
+                (y >= coin1_y && y < coin1_y + 10'd16);
+    wire box2 = (x >= coin2_x && x < coin2_x + 10'd16) &&
+                (y >= coin2_y && y < coin2_y + 10'd16);
+    wire box3 = (x >= coin3_x && x < coin3_x + 10'd16) &&
+                (y >= coin3_y && y < coin3_y + 10'd16);
+
+    wire [23:0] rgb1, rgb2, rgb3;
+    wire transparent1, transparent2, transparent3;
+    wire on1 = box1 && !transparent1;
+    wire on2 = box2 && !transparent2;
+    wire on3 = box3 && !transparent3;
+
+    coin_sprite draw_coin1 (
+        .x(x - coin1_x), .y(y - coin1_y),
+        .rgb(rgb1), .transparent(transparent1)
+    );
+    coin_sprite draw_coin2 (
+        .x(x - coin2_x), .y(y - coin2_y),
+        .rgb(rgb2), .transparent(transparent2)
+    );
+    coin_sprite draw_coin3 (
+        .x(x - coin3_x), .y(y - coin3_y),
+        .rgb(rgb3), .transparent(transparent3)
+    );
+
+    assign coin_on = on1 || on2 || on3;
+    assign coin_rgb = on1 ? rgb1 : on2 ? rgb2 : rgb3;
+endmodule

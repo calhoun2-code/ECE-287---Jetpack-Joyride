@@ -1,0 +1,35 @@
+// Distance-triggered final scene and rocket collision latch.
+// Distances are game scrolling pixels. Rocket bounds are VGA pixels
+// measured from the 160x120 rocket background scaled 4x.
+module rocket_ending #(
+    parameter [13:0] END_DISTANCE = 14'd3000
+)(
+    input clk,
+    input rst_n,
+    input frame_tick,
+    input [13:0] distance,
+    input [9:0] player_x,
+    input [9:0] player_y,
+    output reg ending_active,
+    output reg ending_complete
+);
+    // Sprite rectangle is approximately x=424..591, y=200..443.
+    // Check the player (32x32) against this rocket area.
+    wire rocket_collision =
+        (player_x < 10'd592) &&
+        ({1'b0, player_x} + 11'd32 > 11'd424) &&
+        (player_y < 10'd444) &&
+        ({1'b0, player_y} + 11'd32 > 11'd200);
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            ending_active   <= 1'b0;
+            ending_complete <= 1'b0;
+        end else if (frame_tick) begin
+            if (!ending_active && distance >= END_DISTANCE)
+                ending_active <= 1'b1;
+            if (ending_active && rocket_collision)
+                ending_complete <= 1'b1;
+        end
+    end
+endmodule
